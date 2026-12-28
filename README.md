@@ -10,6 +10,15 @@ This edition adds a drawn version for the terminal, written with Claude in Claud
 
 Also in it, by way of the original: Clawd from [busy-clawd](https://github.com/samyin999/busy-clawd) by samyin999, helper functions from [filetree](https://github.com/data-goblin/claude-code-filetree) by Kurt Buhler, and tones cut from "100 CC0 SFX" by rubberduck (OpenGameArt, CC0).
 
+## Where it works
+
+- **Linux:** made and tested here.
+- **Windows with WSL:** should work as on Linux; not tested. Sounds and opening pictures may not.
+- **Mac:** not tested. Most of it should work; Gemini and Codex runs that a script starts are not found.
+- **Windows without WSL:** not tested, and only the basics are expected to work: usage limits, Claude's agents with figures and time estimates, task steps, sounds, and a `roadmap.json` in the folder you start Claude Code in. Gemini and Codex runs, the end of background commands, plans found by themselves, cloud session details, the list of pictures and the cost meter need Linux commands.
+
+In the desktop app on Windows or a Mac, use [the original](https://github.com/kromminga15-prog/Claude-Live-Status).
+
 ## How it differs from the original
 
 The look, the characters and the road map are the original's, redrawn in characters. What this edition adds is for people who let many agents work at once from a terminal:

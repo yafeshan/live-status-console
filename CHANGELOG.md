@@ -1,3 +1,19 @@
+# Live Status Console
+
+## 0.1.11
+
+- A Gemini or Codex run is listed once, and only in the session that started it.
+- Commands are remembered by a code, never by their words; what earlier versions kept is removed.
+- A plan, road map or changelog is read only where it lies in the project, also behind a link.
+- The meter counts only what the cloud tools answered, copes with half-written logs, and follows `CLAUDE_CONFIG_DIR`.
+- The percentage in the header is the lead's own bar; agents past the eighth count too.
+
+## 0.1.10
+
+Forked from Claude Live Status 1.11.1. New, for the terminal: cards with bars and figures, the terminal's task list as steps, model and effort, background commands, Gemini and Codex runs, cloud sessions, the last pictures, progress from the project's plan file, and a meter for what a limit costs. New settings: `agentNotes`, `timeEstimates`, `roundMarks`, `usageMeter`, `usageCostFile`.
+
+What follows is the original's own changelog.
+
 # Changelog
 
 [Deutsch](#deutsch)

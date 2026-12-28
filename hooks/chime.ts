@@ -5,7 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import { CLAY, HEAD_H, PAD, slab, svg } from './draw'
 import { osName } from './system'
 
-const chimes = atom({ plugin: 'live-status', key: 'chimes' } as const, true)
+const chimes = atom({ plugin: 'live-status-console', key: 'chimes' } as const, true)
 const KEY = 'chimes'
 // An answer that comes this quickly finds the person still looking.
 export const QUICK = 15_000

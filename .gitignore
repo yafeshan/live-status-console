@@ -3,3 +3,4 @@
 Thumbs.db
 .vscode/
 .claude-plugin/types/
+__pycache__/

@@ -240,7 +240,7 @@ const limitName = (kind: string): string => {
   return known ? tr(...known) : kind.replace(/_/g, ' ')
 }
 
-const until = (ms: number): string => {
+export const until = (ms: number): string => {
   const min = Math.max(1, Math.ceil(ms / 60000))
   if (min < 60) return tr(`${min} min`, `${min} Min.`)
   const h = Math.floor(min / 60)

@@ -41,9 +41,9 @@ test('the panel and Clawd both start from this one plugin', async ($, on) => {
   })
   const raise = $ as any
   await $.session.start({ cwd: 'C:\\proj', surface: 'desktop', isInteractive: true })
-  expect(commands).toEqual(['live-status'])
+  expect(commands).toEqual(['live-console'])
   // The panel is the only pane that opens by itself.
-  expect(opened.filter(id => id !== 'live-status')).toEqual([])
+  expect(opened.filter(id => id !== 'live-status-console')).toEqual([])
 
   await raise.prompt.submit({ text: 'Los', wait: false, origin: { kind: 'composer' } })
   await raise.turn.start({ text: 'Los', turnId: 't1' })
@@ -52,14 +52,14 @@ test('the panel and Clawd both start from this one plugin', async ($, on) => {
   expect(runs).toBe(1)
 
   const panel = await $.ui.mount({
-    plugin: 'live-status', component: 'Pane', requestId: 'live-status', surface: 'desktop',
+    plugin: 'live-status-console', component: 'Pane', requestId: 'live-status-console', surface: 'desktop',
     props: { title: 'Live-Status', isFocused: false, bodyColumns: 45, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
   } as any)
   expect(JSON.stringify(await panel.drawn())).toContain('Agents')
   await panel.unmount()
 
   const beside = await $.ui.mount({
-    plugin: 'live-status', component: 'BesidePrompt', requestId: 'site:beside-prompt', surface: 'desktop',
+    plugin: 'live-status-console', component: 'BesidePrompt', requestId: 'site:beside-prompt', surface: 'desktop',
     props: { maxColumns: 12, floatRows: 14, floatColumns: 120, isWorking: false, view: {} },
   } as any)
   const clawd = JSON.stringify(await beside.drawn())

@@ -8,9 +8,9 @@ import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
-const crew = atom({ plugin: 'live-status', key: 'crew' } as const, START)
+const crew = atom({ plugin: 'live-status-console', key: 'crew' } as const, START)
 const FIRST: Stage = { take: 0, isOff: false }
-const stage = atom({ plugin: 'live-status', key: 'stage' } as const, FIRST)
+const stage = atom({ plugin: 'live-status-console', key: 'stage' } as const, FIRST)
 
 /** Columns kept free at the message box's left end, where the app says `5 subagents working`. */
 const WORDS = 30

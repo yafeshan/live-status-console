@@ -8,7 +8,7 @@ export type Stretch = {
   hours?: [number, number]
   steps: { name: string; isDone: boolean }[]
 }
-export type Roadmap = { goal: string; stretches: Stretch[] }
+export type Roadmap = { /** What the percentage is of, where it is not the whole project. */ scope?: string; goal: string; stretches: Stretch[] }
 
 /** The cards of the panel, by what they show. */
 export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
@@ -32,6 +32,8 @@ export type Step = {
   endedAt?: number
   // Finished before the person's newest task: no longer listed.
   isPast?: true
+  // Its number in the terminal's task list.
+  taskId?: string
 }
 
 /** The subject an agent works in, which dresses its figure. */
@@ -114,6 +116,29 @@ export type Usage = {
   limits?: Limit[]
 }
 
+// --- What this edition adds for the terminal (hooks/extras.ts) -----------------
+
+/** The model and effort a loop last asked with: the main conversation's under `main`, an agent's under its id. */
+export type Loop = { model: string; effort?: string }
+/** A command left running in the background, and whose it is: `main` or an agent's id. */
+export type Background = { id: string; owner: string; label: string; match: string; since: number; endedAt?: number }
+/** One of the person's cloud sessions; `since` is when it was first seen in this state. */
+export type CloudSession = { id: string; name: string; state: string; since: number; facts?: CloudFacts }
+/** A picture the session worked on, and when the file was last written. */
+export type Picture = { path: string; at: number }
+/** What is remembered of a cloud session by its name: its full id, when it was made, what is
+ * known of its work, and the id of the session on this computer that started it. */
+export type CloudFacts = { id: string; name: string; made: number; branch?: string; model?: string; effort?: string; doing?: string; owner?: string }
+/** What a tenth of the 5-hour limit and a hundredth of the weekly one last cost in dollars, and when that was written. */
+export type Cost = { fiveHour?: number; week?: number; at: number }
+/** One step of the project plan file. */
+export type PlanStep = { num: number; title: string; text: string; /** The plan file's own mark. */ state: 'done' | 'open' | 'skipped'; /** Reported done in a changelog. */ inChangelog?: boolean; /** Reported done in the todo list. */ inTodo?: boolean }
+export type PlanPhase = { title: string; num?: number; steps: PlanStep[] }
+/** The project plan the pane found: its file, the changelogs that mark steps done, the todo list that cross-checks, a stamp of their mtimes, its phases. */
+export type ProjectPlan = { folder: string; file: string; changelogs: string[]; todo?: string; stamp: string; phases: PlanPhase[] }
+/** A run of a non-Claude agent (gemini_agent.sh / codex_agent.sh): who started it, what it is, its log, and how it ended. */
+export type ExtRun = { id: string; owner: string; kind: 'gemini' | 'codex'; what: string; task: string; brief: string; log: string; match: string; bg: boolean; since: number; endedAt?: number; verdict?: 'ok' | 'fail' | 'ended' }
+
 // --- Clawd on the message box (hooks/clawd) ----------------------------------
 
 /** The kinds of work he does himself. */
@@ -153,7 +178,7 @@ export type Stage = { take: number; isOff: boolean }
 
 declare module 'claude-code' {
   interface PluginState {
-    'live-status': {
+    'live-status-console': {
       status: Status
       calls: Call[]
       plan: Step[]
@@ -173,6 +198,16 @@ declare module 'claude-code' {
       chimes: boolean
       // The cards from top to bottom, and the one in the person's hand.
       order: CardId[]
+      loops: Record<string, Loop>
+      backgrounds: Background[]
+      others: ExtRun[]
+      project: ProjectPlan | null
+      planless: boolean
+      places: Record<string, number>
+      clouds: CloudSession[]
+      cost: Cost | null
+      lengths: Record<string, number[]>
+      pictures: Picture[]
       // Clawd's.
       crew: Doing
       stage: Stage

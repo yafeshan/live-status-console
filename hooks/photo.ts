@@ -8,9 +8,9 @@ import { PAD, cardHead, slab, svg, text } from './draw'
 import { tr } from './lang'
 import { openCommand, osName, stopStream } from './system'
 
-const photos = atom({ plugin: 'live-status', key: 'photos' } as const, [] as Photo[])
+const photos = atom({ plugin: 'live-status-console', key: 'photos' } as const, [] as Photo[])
 // The one leafed to; empty while the newest shows.
-const leafed = atom({ plugin: 'live-status', key: 'leafed' } as const, '')
+const leafed = atom({ plugin: 'live-status-console', key: 'leafed' } as const, '')
 
 // A drawing holds at most 131072 characters, the picture and what is drawn around it together.
 const MOST = 128_000

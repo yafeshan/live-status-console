@@ -1,6 +1,13 @@
 {
-  "name": "claude-live-status",
-  "description": "Claude Live Status: a live side panel for Claude Code",
-  "owner": { "name": "Cyberbot" },
-  "plugins": [{ "name": "live-status", "source": "./" }]
+  "name": "live-status-console",
+  "description": "Claude Live Status for the terminal",
+  "owner": {
+    "name": "yafeshan"
+  },
+  "plugins": [
+    {
+      "name": "live-status-console",
+      "source": "./"
+    }
+  ]
 }

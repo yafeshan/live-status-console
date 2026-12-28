@@ -10,6 +10,8 @@ import {
   FIGURE_W, FOOT_H, ITEM_H, PILL_H, ROLE, ROW_H, brief, figureSvg, footSvg, headSvg, ideaSvg, isBusy, isLingering, itemSvg, nameOfAgent, nextNr, noteSvg, pillSvg, progressIn, reportIn, restText, roleName, roleOf, rowAlt, rowSvg, rowsOf, stateText, stampSteps, suggestionsIn, tallyHeight, tallySvg, workOf,
 } from './agents'
 import type { Line, Link } from './agents'
+import { POLL_MS, afterCall, beforeCall, choosePlan, feedMeter, forgetClouds, forgetRuns, hearLoop, isWatching, learnLength, noteClouds, onRun, poll, roadFiles, startExtras, tasksAfter } from './extras'
+import { CONSOLE_COLUMNS, consoleView } from './console'
 import { register as clawd } from './clawd/register'
 import { chooseLanguage, loadLanguage, percentText, tr } from './lang'
 import { apart } from './parts'
@@ -20,24 +22,24 @@ import { SHIFT_W, arranged, loadOrder, resetOrder, shift, shiftArrows } from './
 import type { Telling } from './roadmap'
 import { ASK_H, acceptText, askSvg, isWayWide, readRoadmap, roadmapNow, roadmapView, waitingIn, wayAlt, wayCard, widenWay } from './roadmap'
 
-const PANE = 'live-status'
+const PANE = 'live-status-console'
 
 const idle: Status = { phase: 'bereit', prompt: '', turnStartedAt: 0, calls: 0, outcome: '' }
-const status = atom({ plugin: 'live-status', key: 'status' } as const, idle)
-const calls = atom({ plugin: 'live-status', key: 'calls' } as const, [])
-const plan = atom({ plugin: 'live-status', key: 'plan' } as const, [])
-const agents = atom({ plugin: 'live-status', key: 'agents' } as const, [])
-const suggestions = atom({ plugin: 'live-status', key: 'suggestions' } as const, [])
+const status = atom({ plugin: 'live-status-console', key: 'status' } as const, idle)
+const calls = atom({ plugin: 'live-status-console', key: 'calls' } as const, [])
+const plan = atom({ plugin: 'live-status-console', key: 'plan' } as const, [])
+const agents = atom({ plugin: 'live-status-console', key: 'agents' } as const, [])
+const suggestions = atom({ plugin: 'live-status-console', key: 'suggestions' } as const, [])
 // Whose figure the person has clicked: its details show beneath it.
-const selected = atom({ plugin: 'live-status', key: 'selected' } as const, '')
+const selected = atom({ plugin: 'live-status-console', key: 'selected' } as const, '')
 // Whether the steps that are done are all listed, or only counted.
-const isWorkWide = atom({ plugin: 'live-status', key: 'isWorkWide' } as const, false)
+const isWorkWide = atom({ plugin: 'live-status-console', key: 'isWorkWide' } as const, false)
 // Whether the person has sent something since the last turn began.
-const isNewTask = atom({ plugin: 'live-status', key: 'isNewTask' } as const, false)
+const isNewTask = atom({ plugin: 'live-status-console', key: 'isNewTask' } as const, false)
 // How long the last agents of each type took, in milliseconds; kept across sessions in the store.
-const typical = atom({ plugin: 'live-status', key: 'typical' } as const, {})
-const usage = atom({ plugin: 'live-status', key: 'usage' } as const, { model: '' })
-const now = atom({ plugin: 'live-status', key: 'now' } as const, 0)
+const typical = atom({ plugin: 'live-status-console', key: 'typical' } as const, {})
+const usage = atom({ plugin: 'live-status-console', key: 'usage' } as const, { model: '' })
+const now = atom({ plugin: 'live-status-console', key: 'now' } as const, 0)
 // Not kept in the session's state: a reload is to bring the panel back.
 let hasOpened = false
 
@@ -141,7 +143,7 @@ async function openOnce($: EngineInterface): Promise<void> {
   hasOpened = true
   try {
     if ((await $.ui.panes()).some(p => p.id === PANE)) return
-    hasOpened = (await $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status') })).isPlaced
+    hasOpened = (await $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status'), columns: CONSOLE_COLUMNS })).isPlaced
   } catch {
     // No window yet: the next attach or turn tries again.
     hasOpened = false
@@ -268,9 +270,9 @@ export const register: Register = (on, options) => {
     const started = await pass(e)
     await loadLanguage($)
     await $.command.register({
-      name: 'live-status',
-      description: tr('Show or hide the live status panel; en, de or auto sets its language, reset puts the cards back in order', 'Live-Status-Panel ein- oder ausblenden; en, de oder auto stellt die Sprache ein, reset die Reihenfolge der Karten zurück'),
-      argumentHint: '[en|de|auto|reset]',
+      name: 'live-console',
+      description: tr('Show or hide the live status panel; plan <folder> chooses the project it shows; en, de or auto sets its language, reset puts the cards back in order', 'Live-Status-Panel ein- oder ausblenden; plan <Ordner> wählt das gezeigte Projekt; en, de oder auto stellt die Sprache ein, reset die Reihenfolge der Karten zurück'),
+      argumentHint: '[plan <folder>|en|de|auto|reset]',
     })
     await measure($)
     const learned = durationsIn(await $.store.get(DURATIONS))
@@ -279,10 +281,19 @@ export const register: Register = (on, options) => {
     for (const key of await $.store.keys()) if (key.startsWith('session:')) await $.store.delete(key)
     void openOnce($)
     void watchPhotos($)
-    void readRoadmap($)
+    void readRoadmap($, roadFiles())
     void settleAgents($).catch(() => undefined)
     await loadChimes($)
     await loadOrder($)
+    // A shell command may have moved the session elsewhere by the time the plugin is loaded anew.
+    const root = await $.session.root().catch(() => e.cwd)
+    await startExtras($, root, String(options.usageCostFile ?? ''), options.usageMeter === true)
+    void forgetClouds($).catch(() => undefined)
+    // Only the terminal's drawing shows what this finds.
+    if (e.surface === 'terminal') {
+      $.clock.every(POLL_MS, () => void poll($, PANE))
+      void poll($, PANE)
+    }
     // A drawn clock runs by itself, one in text needs every second. When nothing runs, once a minute does for the limits.
     $.clock.every(1000, () => {
       void (async () => {
@@ -290,7 +301,7 @@ export const register: Register = (on, options) => {
         const list = await read($, agents)
         const at = await $.clock.now()
         const before = await read($, now)
-        const isIdle = s.phase === 'bereit' && !list.some(a => a.state === 'läuft' || isLingering(a, at - 2000))
+        const isIdle = s.phase === 'bereit' && !list.some(a => a.state === 'läuft' || isLingering(a, at - 2000)) && !(await isWatching($))
         const isText = at - textDrawnAt < 3000
         const hasCelebrated = list.some(a => isLingering(a, before) && !isLingering(a, at))
         if (at - before < (isIdle ? 60_000 : isText || hasCelebrated ? 0 : REDRAW)) return
@@ -302,7 +313,10 @@ export const register: Register = (on, options) => {
 
   // A limit moved a whole point.
   on('session.measure', async ($, e, next) => {
-    if (e.changed.includes('rateLimits')) await update($, usage, prev => ({ ...prev, limits: e.rateLimits }))
+    if (e.changed.includes('rateLimits')) {
+      await update($, usage, prev => ({ ...prev, limits: e.rateLimits }))
+      void feedMeter($, e.rateLimits).catch(() => undefined)
+    }
     return next(e)
   })
 
@@ -319,20 +333,29 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'live-status' }, async ($, e) => {
+  on('command.run', { command: 'live-console' }, async ($, e) => {
     if (e.args.trim().toLowerCase() === 'reset') {
       await resetOrder($)
       return { text: tr('The cards are back in their first order.', 'Die Karten stehen wieder in der ursprünglichen Reihenfolge.') }
+    }
+    const named = /^plan(?:\s+(.*))?$/is.exec(e.args.trim())
+    if (named) {
+      const shown = await choosePlan($, named[1] ?? '')
+      return {
+        text: shown
+          ? tr(`This session now shows ${shown}`, `Diese Sitzung zeigt jetzt ${shown}`)
+          : tr('No plan found there. Name a folder of a git project, or a plan file: /live-console plan <folder or file>', 'Dort wurde kein Plan gefunden. Nenne einen Ordner eines Git-Projekts oder eine Plandatei: /live-console plan <Ordner oder Datei>'),
+      }
     }
     if (e.args.trim())
       return {
         text: (await chooseLanguage($, e.args))
           ? tr('The live status panel speaks English.', 'Das Live-Status-Panel spricht Deutsch.')
-          : tr('Unknown language. Try: /live-status en, /live-status de, /live-status auto or /live-status reset', 'Unbekannte Sprache. Möglich sind: /live-status en, /live-status de, /live-status auto oder /live-status reset'),
+          : tr('Unknown language. Try: /live-console en, /live-console de, /live-console auto or /live-console reset', 'Unbekannte Sprache. Möglich sind: /live-console en, /live-console de, /live-console auto oder /live-console reset'),
       }
     const isOpen = (await $.ui.panes()).some(p => p.id === PANE)
     if (isOpen) await $.ui.close({ id: PANE })
-    else await $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status') })
+    else await $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status'), columns: CONSOLE_COLUMNS })
     return { text: isOpen ? tr('Live status hidden.', 'Live-Status ausgeblendet.') : tr('Live status shown.', 'Live-Status eingeblendet.') }
   })
 
@@ -347,7 +370,7 @@ export const register: Register = (on, options) => {
     if (e.agentId === undefined) {
       void openOnce($)
       void watchPhotos($)
-      void readRoadmap($)
+      void readRoadmap($, roadFiles())
       void settleAgents($).catch(() => undefined)
       const at = await $.clock.now()
       await update($, now, () => at)
@@ -356,6 +379,7 @@ export const register: Register = (on, options) => {
       if (await read($, isNewTask)) {
         await update($, isNewTask, () => false)
         await update($, agents, list => list.map(a => (a.state === 'läuft' ? a : { ...a, isPast: true as const })))
+        await forgetRuns($)
         // A finished plan goes; of an unfinished one what is left stays.
         await update($, plan, prev =>
           prev.every(x => x.status === 'completed') ? [] : prev.map(x => (x.status === 'completed' ? { ...x, isPast: true as const } : x)),
@@ -387,6 +411,7 @@ export const register: Register = (on, options) => {
 
   on('turn.step', async function* ($, e, next) {
     const isMain = e.agentId === undefined
+    await hearLoop($, e.agentId ?? 'main', e.model, e.effort)
     if (isMain) await setPhase($, 'wartet')
     const stream = next(e)
     let item = await stream.next()
@@ -443,17 +468,29 @@ export const register: Register = (on, options) => {
       await update($, agents, list => list.map(a => (a.id === e.agentId ? { ...a, last } : a)))
     }
 
+    const owner = e.agentId ?? 'main'
+    beforeCall(e.tool_use_id, owner, input, at)
     let state: Call['state'] = 'fehler'
+    let result: Record<string, unknown> | undefined
     try {
       const ran = await pass(e)
+      result = (ran as { result?: Record<string, unknown> }).result
+      if (!ran.isError) void noteClouds($, String(e.tool), result).catch(() => undefined)
       state = ran.deny !== undefined ? 'abgelehnt' : ran.isError ? 'fehler' : 'ok'
       if (state === 'ok' && e.agentId !== undefined && String(e.tool) === HANDS_IN && typeof input.message === 'string') handedIn.set(e.agentId, input.message)
       return ran
     } finally {
       const end = await $.clock.now()
+      await afterCall($, e.tool_use_id, owner, input, result, at, state === 'fehler')
+      // The terminal's list: a task has its number only once the call is through.
+      if (state === 'ok' && (String(e.tool) === 'TaskCreate' || String(e.tool) === 'TaskUpdate')) {
+        // Several of these can end at once: each builds on what is there by then.
+        await update($, plan, list => stampSteps(list, tasksAfter(list, String(e.tool), input, result), end))
+        if (input.status === 'completed') await update($, status, prev => ({ ...prev, stepAt: end }))
+      }
       await update($, calls, list => list.map(c => (c.id === call.id ? { ...c, state, endedAt: end } : c)))
       if (e.agentId === undefined) {
-        if (!ONLY_READS.test(e.tool) && !isBookkeeping(e.tool)) await readRoadmap($)
+        if (!ONLY_READS.test(e.tool) && !isBookkeeping(e.tool)) await readRoadmap($, roadFiles())
         const open = (await read($, calls)).some(c => c.state === 'läuft' && c.agentId === undefined)
         await update($, status, prev => ({
           ...prev,
@@ -469,6 +506,7 @@ export const register: Register = (on, options) => {
   on('tool.run', async ($, e, next) => {
     const at = await $.clock.now()
     await update($, calls, list => list.map(c => (c.id === e.tool_use_id ? { ...c, startedAt: at } : c)))
+    await onRun($, e.tool_use_id, at)
     await endApproval($)
     return next(e)
   })
@@ -482,7 +520,7 @@ export const register: Register = (on, options) => {
 
   on('agent.spawn', async ($, e, next) => {
     // A workflow's agents answer to a script and a resumed one has its task already: neither is asked for more.
-    const isAsked = e.workflow === undefined && e.resume === undefined
+    const isAsked = options.agentNotes !== false && e.workflow === undefined && e.resume === undefined
     const started = await next(isAsked ? { ...e, prompt: `${e.prompt}${brief()}` } : e)
     if (started.deny !== undefined) return started
     const at = await $.clock.now()
@@ -520,6 +558,7 @@ export const register: Register = (on, options) => {
     } else {
       const outcome = { answer: 'fertig', aborted: 'abgebrochen', refusal: 'abgelehnt', error: 'API-Fehler' }[e.reason]
       const { turnStartedAt } = await read($, status)
+      if (e.reason === 'answer' && turnStartedAt > 0) await learnLength($, 'turn', at - turnStartedAt)
       await update($, status, prev => ({ ...prev, phase: 'bereit' as const, turnEndedAt: at, outcome }))
       // With helpers still at work it is not over yet.
       const isOver = e.reason !== 'aborted' && !(await read($, agents)).some(a => a.state === 'läuft')
@@ -547,7 +586,7 @@ export const register: Register = (on, options) => {
     const using = isUsing(s, allSubs)
 
     const running = all.filter(c => c.state === 'läuft').reverse()
-    const crew = rowsOf(s, steps, running, allSubs, await read($, typical), at)
+    const crew = rowsOf(s, steps, running, allSubs, await read($, typical), at, e.surface === 'terminal' ? Infinity : undefined)
     const waiting = crew.filter(d => d.mood === 'fragt').length
     const atWork = crew.filter(isBusy).length - waiting
     const work = workOf(allSubs, steps, crew[0]?.mood !== 'schläft', at)
@@ -898,7 +937,13 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // Terminal, VS Code and phones: the same content as text.
+    if (e.surface === 'terminal')
+      return await consoleView($, $.ui.resolve(e), {
+        columns: e.props.bodyColumns, at, limits, raw: u.limits ?? [], forecast, using, crew, work, next, chosen, look, detailsOf,
+        asks, accept: () => asks && accept(asks), offers, way, isWayWide: await isWayWide($), subs: allSubs, step: steps.find(x => x.status === 'in_progress')?.content ?? '', hasEstimates: options.timeEstimates !== false, isRound: options.roundMarks !== false,
+      })
+
+    // VS Code and phones: the same content as text.
     return (
       <Box flexDirection="column" gap={1}>
         <Box flexDirection="column">
@@ -980,7 +1025,7 @@ export const register: Register = (on, options) => {
     const crew = helpers ? `${helpers} ${helpers === 1 ? 'Agent' : tr('agents', 'Agenten')}` : ''
     const doing = current ? [nameOf(current.tool), current.detail].filter(Boolean).join(' · ') : ''
     const details = (
-      <Button key="live-status-open" label="Details" plain onPress={() => void $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status') })} />
+      <Button key="live-status-open" label="Details" plain onPress={() => void $.ui.open({ id: PANE, title: tr('Live status', 'Live-Status'), columns: CONSOLE_COLUMNS })} />
     )
 
     if (e.surface === 'desktop' && 'Svg' in ui) {

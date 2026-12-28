@@ -8,7 +8,7 @@ import { svg } from './draw'
 export const CARDS: CardId[] = ['limits', 'ask', 'agents', 'ideas', 'photo', 'way']
 const KEY = 'order'
 
-const order = atom({ plugin: 'live-status', key: 'order' } as const, CARDS)
+const order = atom({ plugin: 'live-status-console', key: 'order' } as const, CARDS)
 
 const isCard = (x: unknown): x is CardId => CARDS.includes(x as CardId)
 

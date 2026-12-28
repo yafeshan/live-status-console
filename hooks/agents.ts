@@ -48,6 +48,9 @@ const TYPES: Record<string, Role> = {
   'statusline-setup': 'technik',
 }
 
+// Types that say something only where the words of the task do not.
+const HINTS: Record<string, Role> = { runner: 'test', reader: 'suche' }
+
 /** The subject of an agent: its type where that says it, else the words of its task, the short title counting most. */
 export const roleOf = (type: string, description: string, prompt: string): Role => {
   const known = TYPES[type]
@@ -59,7 +62,7 @@ export const roleOf = (type: string, description: string, prompt: string): Role 
     const score = (`${type} ${description}`.match(words)?.length ?? 0) * 4 + Math.min(3, start.match(words)?.length ?? 0)
     if (score > most) [best, most] = [role, score]
   }
-  return best
+  return best === 'allround' ? (HINTS[type] ?? best) : best
 }
 
 /** What an agent is called: its trade, with a number from the second of a kind on. */
@@ -183,6 +186,7 @@ export const rowsOf = (
   agents: Agent[],
   typical: Record<string, number[]>,
   now: number,
+  most = MOST,
 ): Row[] => {
   const rows: Row[] = []
   // Between two calls it is the model that works: they think.
@@ -239,18 +243,20 @@ export const rowsOf = (
       rest: isRunning ? restOf(a, now, median(typical[a.type ?? ''] ?? [])) : { share: a.state === 'fertig' ? 1 : 0 },
     })
   }
-  return rows.slice(0, MOST)
+  return rows.slice(0, most)
 }
 
 /** When each step was begun and finished, carried from one state of the plan to the next. */
 export const stampSteps = (before: Step[], after: Step[], now: number): Step[] =>
-  after.map(({ content, status }) => {
-    const old = before.find(x => x.content === content)
+  after.map(({ content, status, taskId }) => {
+    const old = before.find(x => (taskId === undefined ? x.content === content : x.taskId === taskId))
+    const own = taskId !== undefined && { taskId }
     const startedAt = old?.startedAt ?? (status === 'in_progress' ? now : undefined)
-    if (status !== 'completed') return { content, status, ...(startedAt !== undefined && { startedAt }) }
+    if (status !== 'completed') return { content, status, ...own, ...(startedAt !== undefined && { startedAt }) }
     return {
       content,
       status,
+      ...own,
       endedAt: old?.endedAt ?? now,
       ...(startedAt !== undefined && { startedAt }),
       ...(old?.isPast && { isPast: true as const }),

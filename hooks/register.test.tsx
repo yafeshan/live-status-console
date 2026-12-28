@@ -5,9 +5,9 @@ import { CARDS, moved, orderIn } from './order'
 declare const setTimeout: (run: (value?: unknown) => void, ms: number) => unknown
 
 const PANE = {
-  plugin: 'live-status',
+  plugin: 'live-status-console',
   component: 'Pane',
-  requestId: 'live-status',
+  requestId: 'live-status-console',
   props: {
     title: 'Live-Status',
     isFocused: false,
@@ -42,7 +42,7 @@ const engine = (
     delete store[e.key]
     return { value: undefined }
   })
-  on('command.register', () => ({ value: { command: 'live-status' } }))
+  on('command.register', () => ({ value: { command: 'live-console' } }))
   on('ui.open', open)
   on('session.usage', () => ({
     value: { startedAt: 0, context: { window: 1000000, percent: 12, tokens: 120000 }, rateLimits },
@@ -113,7 +113,7 @@ test('the panel opens by itself once a window is there, and stays closed once th
   engine(on, () => {
     if (!hasWindow) throw new Error('no surface is attached')
     opened++
-    panes.push({ id: 'live-status' })
+    panes.push({ id: 'live-status-console' })
     return { value: { isPlaced: true } }
   }, undefined, undefined, undefined, panes)
   let waits = 0
@@ -147,7 +147,7 @@ test('a fresh load leaves a panel alone that is still open', async ($, on) => {
   engine(on, () => {
     opened++
     return { value: { isPlaced: true } }
-  }, undefined, undefined, undefined, [{ id: 'live-status' }])
+  }, undefined, undefined, undefined, [{ id: 'live-status-console' }])
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await ($ as any).turn.start({ text: 'Los', turnId: 't1' })
   expect(opened).toBe(0)
@@ -198,7 +198,7 @@ const withAgents = (on: any, clock: { at: number }) => {
   const spawned: string[] = []
   const filled: any[] = []
   engine(on, undefined, undefined, clock, store)
-  on('ui.panes', () => ({ value: [{ id: 'live-status' }] }) as any)
+  on('ui.panes', () => ({ value: [{ id: 'live-status-console' }] }) as any)
   on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
   on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
   on('prompt.fill', (_: unknown, e: any) => {
@@ -228,7 +228,8 @@ test('an agent is shown while it works, celebrates, and is ticked off', async ($
     const tree = await shown($, surface)
     expect(tree).toContain('Preise recherchieren')
     expect(tree).toContain('Rechercheur')
-    expect(tree).toContain('Legt gerade los')
+    // The terminal says in a word what somebody is up to; a click tells the rest.
+    expect(tree).toContain(surface === 'terminal' ? 'arbeitet · ' : 'Legt gerade los')
     expect(tree).toContain('Restzeit noch offen')
   }
 
@@ -243,7 +244,8 @@ test('an agent is shown while it works, celebrates, and is ticked off', async ($
   const listed = async (isListed: boolean) => {
     for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
       const tree = await shown($, surface)
-      expect(tree.includes('Preise recherchieren')).toBe(isListed)
+      // In the terminal one that is through is only counted.
+      expect(tree.includes('Preise recherchieren')).toBe(isListed && surface !== 'terminal')
       expect(tree.includes('1 fertig')).toBe(isListed)
     }
   }
@@ -364,9 +366,14 @@ test('a report handed in with a tool counts, not the aside the agent ends on', a
   await ($ as any).turn.complete({ turnId: 'x', agentId: 'a1', reason: 'answer', answer: 'STATUS: 100 % | fertig' })
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
     const tree = await shown($, surface)
-    expect(tree).toContain('Drei Bereiche gefunden.')
+    if (surface !== 'terminal') expect(tree).toContain('Drei Bereiche gefunden.')
     expect(tree).toContain('Knopf neben den Text setzen.')
   }
+  // In the terminal the report comes with a click.
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' } as any)
+  await ui.press({ key: 'look-a1' })
+  expect(JSON.stringify(await ui.drawn())).toContain('Drei Bereiche gefunden.')
+  await ui.unmount()
 })
 
 test('the newest picture of the project shows, the others can be leafed to, and a click opens the one shown', async ($, on) => {
@@ -656,7 +663,7 @@ test('in English no German word is left on any surface, and the command changes 
     invalidated += 1
     return { value: undefined }
   })
-  on('ui.panes', () => ({ value: [{ id: 'live-status' }] }) as any)
+  on('ui.panes', () => ({ value: [{ id: 'live-status-console' }] }) as any)
   on('ui.toast', () => ({ value: undefined }))
   on('ui.log', () => ({ value: undefined }))
   on('env.get', () => ({ value: undefined }))
@@ -694,7 +701,7 @@ test('in English no German word is left on any surface, and the command changes 
       const ui = await raise.ui.mount({ ...PANE, props: { ...PANE.props, title: 'Live status' }, surface })
       seen.push(JSON.stringify(await ui.drawn()))
       await ui.unmount()
-      const band = await raise.ui.mount({ plugin: 'live-status', component: 'AbovePrompt', requestId: 'band', surface, props: { hasSurvey: false, bodyColumns: 100, view: {} } }).catch(() => undefined)
+      const band = await raise.ui.mount({ plugin: 'live-status-console', component: 'AbovePrompt', requestId: 'band', surface, props: { hasSurvey: false, bodyColumns: 100, view: {} } }).catch(() => undefined)
       if (band) {
         seen.push(JSON.stringify(await band.drawn()))
         await band.unmount()
@@ -731,7 +738,7 @@ test('in English no German word is left on any surface, and the command changes 
     expect(all).toContain(x)
   expect(prompts[0]).toContain('SUGGESTION: <one self-contained sentence in English')
 
-  const command = async (args: string): Promise<string> => (await raise.command.run({ command: 'live-status', args, origin: { kind: 'composer' } })).text
+  const command = async (args: string): Promise<string> => (await raise.command.run({ command: 'live-console', args, origin: { kind: 'composer' } })).text
   const before = invalidated
   expect(await command('klingon')).toContain('Unknown language')
   expect(await command('de')).toContain('spricht Deutsch')
@@ -782,7 +789,7 @@ test('two arrows on each card move it up and down, and the order is kept', async
   expect(await order()).toEqual(['photo', 'agents', 'limits', 'way'])
   await ui.unmount()
 
-  const said = async (args: string): Promise<string> => (await ($ as any).command.run({ command: 'live-status', args })).text
+  const said = async (args: string): Promise<string> => (await ($ as any).command.run({ command: 'live-console', args })).text
   expect(await said('reset')).toContain('ursprünglichen Reihenfolge')
   expect(store.order).toBe(undefined)
   const again = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 60 } }, surface: 'desktop' })

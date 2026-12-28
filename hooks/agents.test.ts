@@ -79,3 +79,11 @@ test('a running clock carries its own next seconds, past the next redraw, and tu
   // 57.2 s is drawn as 57 until 57.5.
   expect(art).toContain('.k0{animation:tk 300ms linear 0ms}.k1{animation:tk 1000ms linear 300ms}.k2{animation:tk 1000ms linear 1300ms}')
 })
+
+test('a type of its own helps where the task says nothing', () => {
+  expect(roleOf('runner', 'Slow runs of the branch', '')).toBe('test')
+  expect(roleOf('reader', 'Lost messages', '')).toBe('suche')
+  expect(roleOf('runner', 'Design the title screen', '')).toBe('design')
+  expect(roleOf('builder', 'Ports on an edge', '')).toBe('technik')
+  expect(roleOf('other', 'Lost messages', '')).toBe('allround')
+})

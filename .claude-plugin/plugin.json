@@ -1,9 +1,42 @@
 {
-  "name": "live-status",
-  "version": "1.11.1",
-  "description": "A live side panel for Claude Code: usage limits, agents at work, steps, project pictures and a road map, in English and German. With Clawd above the prompt. For Windows and Mac.",
-  "author": { "name": "Cyberbot" },
+  "name": "live-status-console",
+  "version": "0.1.11",
+  "description": "Claude Live Status for the terminal: usage limits, agents at work with drawn figures, steps, background commands, cloud sessions, Gemini and Codex runs, what the limits cost, and the project's road map. A fork of Claude Live Status by Cyberbot.",
+  "author": {
+    "name": "yafeshan"
+  },
   "license": "MIT",
-  "repository": "https://github.com/kromminga15-prog/Claude-Live-Status",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "agentNotes": {
+      "type": "boolean",
+      "title": "Ask agents to report",
+      "description": "Adds a short note to each subagent's task asking for a progress line and optional suggestions. Costs a few extra tokens for each agent.",
+      "default": true
+    },
+    "timeEstimates": {
+      "type": "boolean",
+      "title": "Show the time left",
+      "description": "Shows an estimate of the time each agent still needs.",
+      "default": true
+    },
+    "roundMarks": {
+      "type": "boolean",
+      "title": "Round marks",
+      "description": "Draws the round marks and pills with Powerline characters. Switch it off if you see boxes or question marks in their place.",
+      "default": true
+    },
+    "usageCostFile": {
+      "type": "string",
+      "title": "Usage cost file",
+      "description": "Only if another meter writes the figures: a text file with one line such as 10% 5h $40.00 | 1% week $25.00. Used in place of the built-in meter.",
+      "default": ""
+    },
+    "usageMeter": {
+      "type": "boolean",
+      "title": "Measure what the limits cost",
+      "description": "Works out what 10% of the 5-hour limit and 1% of the weekly limit cost at API list prices, from this computer's Claude Code logs. Needs python3.",
+      "default": false
+    }
+  }
 }

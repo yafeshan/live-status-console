@@ -7,10 +7,10 @@ import type { Roadmap, Stretch } from '../types'
 import { AMBER, BAR_H, CLAY, GREEN, HEAD_H, PAD, RAIL, TEXT_X, cardHead, check, chip, chipWidth, fit, hasRoom, rail, segments, slab, station, svg, text, widthOf, wrap } from './draw'
 import { percentText, tr } from './lang'
 
-const roadmap = atom({ plugin: 'live-status', key: 'roadmap' } as const, null as Roadmap | null)
+const roadmap = atom({ plugin: 'live-status-console', key: 'roadmap' } as const, null as Roadmap | null)
 
 // Whether every stretch shows its steps, or only the one that is next.
-const isWide = atom({ plugin: 'live-status', key: 'isWayWide' } as const, false)
+const isWide = atom({ plugin: 'live-status-console', key: 'isWayWide' } as const, false)
 
 const FILES = ['docs/roadmap.json', 'Docs/roadmap.json', 'Docs/fahrplan.json']
 let seen = ''
@@ -40,7 +40,8 @@ export const roadmapIn = (text: string): Roadmap | null => {
       steps: (Array.isArray(steps) ? steps : []).slice(0, 20).map((s: any) => ({ name: clean(s?.name, 90), isDone: (s?.done ?? s?.fertig) === true })),
     }
   })
-  return { goal: clean(raw.goal ?? raw.ziel, 120), stretches }
+  const scope = clean(raw.scope ?? raw.umfang, 24)
+  return { ...(scope && { scope }), goal: clean(raw.goal ?? raw.ziel, 120), stretches }
 }
 
 const number = (n: number): string => String(Math.round(n * 2) / 2).replace('.', tr('.', ','))
@@ -110,9 +111,9 @@ const NODE = 26
 const LINE = 18
 const FLOW = 16
 type NodeLine = { text: string; mark?: 'ok' | 'now' | 'to' }
-type Node = { mark: 'ok' | 'wait' | 'now' | 'to'; title: string; isPlain?: boolean; right?: string; chip?: string; lines: NodeLine[]; flow?: string }
+export type Node = { mark: 'ok' | 'wait' | 'now' | 'to'; title: string; isPlain?: boolean; right?: string; chip?: string; lines: NodeLine[]; flow?: string }
 
-const nodesOf = (r: Roadmap, telling: Telling): Node[] => {
+export const nodesOf = (r: Roadmap, telling: Telling): Node[] => {
   const done = r.stretches.filter(s => s.state === 'fertig')
   const ahead = r.stretches.filter(s => s.state !== 'fertig')
   // The one under way shows its steps, or else the first to come.
@@ -212,14 +213,14 @@ export const wayAlt = (r: Roadmap): string => {
   )
 }
 
-/** Reads the file again where it changed; a folder without one shows no road map. */
-export async function readRoadmap($: EngineInterface): Promise<void> {
+/** Reads the road map again where it changed: the files given, or without any the usual places in the session's own folder. */
+export async function readRoadmap($: EngineInterface, files: string[] = []): Promise<void> {
   try {
-    const folder = await $.session.cwd()
+    const own = await $.session.root().catch(() => $.session.cwd())
     let path = ''
     let mark = ''
-    for (const file of FILES) {
-      path = `${folder}/${file}`
+    for (const file of files.length ? files.filter(Boolean) : FILES.map(f => `${own}/${f}`)) {
+      path = file
       mark = await $.fs.stat(path).then(s => `${path}|${s.mtimeMs}`, () => '')
       if (mark) break
     }

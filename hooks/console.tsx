@@ -120,6 +120,16 @@ export const inLines = (words: string, width: number, most: number): string[] =>
 /** Whether what somebody does right now is testing. */
 export const isTesting = (doing: string): boolean => /\b(tests?|testing|tested|pytest|nextest|clippy|checks?|checking|verif(y|ies|ying)|prüft|testet)\b/i.test(doing)
 
+/** Whether a command only waits for something or watches over it: whoever it is about has a row already. */
+export const isQuiet = (label: string): boolean => /^(wait for|watch)\b/i.test(label)
+
+/** The steps of the road map's phase under way: those behind, the one in hand, those ahead. */
+export const stepMarks = (way: Roadmap | null): ('ok' | 'now' | 'tr')[] => {
+  const steps = way?.stretches.find(x => x.state === 'läuft')?.steps ?? []
+  const done = steps.filter(x => x.isDone).length
+  return steps.map((_, i) => (i < done ? 'ok' : i === done ? 'now' : 'tr'))
+}
+
 const dollars = (n: number): string => `$${n.toFixed(2)}`
 
 export async function consoleView($: EngineInterface, ui: Elements['terminal'], s: Shown) {
@@ -132,7 +142,7 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
   const lasted = (ms: number): string => (ms < 3_600_000 ? time(Math.max(0, ms)) : until(ms))
   const { cost: spent, loops: efforts, backgrounds, others: makers, clouds: sessions, project: book, planless: hasNoPlan, lengths: took } = await watched($)
   const pictures = await picturesNow($)
-  const commands = backgrounds.filter(b => b.endedAt === undefined)
+  const commands = backgrounds.filter(b => b.endedAt === undefined && !isQuiet(b.label))
 
   // Filled like the original's; only what waits for the person has a frame.
   const card = (key: string, children: RenderChildren, frame?: string) => (
@@ -181,6 +191,12 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
       </Box>
     )
   }
+  /** A block for each step, with gaps between them; where there is no room, a small one that leaves a gap itself. */
+  const blocks = (parts: ReturnType<typeof stepMarks>, width: number) => (
+    <Text key="steps" wrap="truncate">
+      {parts.map((x, i) => <Text key={`step-${i}`} color={SEGMENT[x]}>{parts.length * 2 - 1 > width ? '▪' : i < parts.length - 1 ? '■ ' : '■'}</Text>)}
+    </Text>
+  )
   const [openEnd, closeEnd, openArc, closeArc] = s.isRound ? ['\ue0b6', '\ue0b4', '\ue0b7', '\ue0b5'] : ['(', ')', '(', ')']
   /** A station, three cells wide: a full circle with a tick, a dot in a ring, an empty ring, or a star at the end. */
   const station = (mark: Mark) => {
@@ -311,7 +327,8 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
     const nameRoom = width - (d.clock ? d.clock.length + 1 : 0)
     const name = plainName.length > nameRoom ? `${plainName.slice(0, Math.max(1, nameRoom - 1))}…` : plainName
     const isEngineBeside = engine !== '' && name.length + engine.length + d.clock.length + 4 <= width
-    const rows = 1 + (task !== '' ? 1 : 0) + 1 + (isAtRest ? 0 : 1)
+    const steps = isLead ? stepMarks(s.way) : []
+    const rows = 1 + (task !== '' ? 1 : 0) + 1 + (isAtRest ? 0 : 1) + (steps.length ? 1 : 0)
     return (
       <Box key={`row-${d.id}`} flexDirection="column">
         <Box flexDirection="row" gap={1}>
@@ -326,6 +343,7 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
             {task !== '' && <Text wrap="truncate-end">{task}</Text>}
             <Text wrap="truncate-end" bold={!isAtRest} dimColor={isAtRest} color={isAtRest ? undefined : isBusy(d) && d.mood !== 'fragt' ? INK : color}>{rest}</Text>
             {!isAtRest && progress(d.mood === 'fertig' ? 1 : share, width, color)}
+            {steps.length > 0 && blocks(steps, width)}
           </Box>
         </Box>
         {waitingRows(isLead ? 'main' : d.id)}

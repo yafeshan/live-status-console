@@ -97,7 +97,7 @@ The card shows how much of the plan is done, each phase, and the next open steps
 
 In that project it takes:
 
-1. A road map file, `roadmap.json`, wherever it lies in the project, in [the original's form](https://github.com/kromminga15-prog/Claude-Live-Status#your-road-map). If it covers only a part of the project, say which with `"scope": "phase 1"` at the top: the card then reads "65% of phase 1".
+1. A road map file, `roadmap.json`, wherever it lies in the project, in [the original's form](https://github.com/kromminga15-prog/Claude-Live-Status#your-road-map). If it covers only a part of the project, say which with `"scope": "phase 1"` at the top: the card then reads "65% of phase 1". The steps of its phase under way also stand as blocks under the lead's bar.
 2. Without one, a plan document: the file named in `.claude/progress-plan`, else the file in git whose name says most clearly that it is the plan, such as `build_plan.md` or `ROADMAP.md`. Phases are headings, steps are list items beneath them, and the changelog decides what is done.
 
 If neither is found, the card says so.

@@ -1,5 +1,11 @@
 # Live Status Console
 
+## 0.1.12
+
+- A background command leaves the list when it is over, also where another runs in the same folder or it was started again.
+- Under the lead's bar a line of blocks, one for each step of the road map's phase under way: green done, orange in hand, grey ahead.
+- Commands whose description begins with "Wait for" or "Watch" have no row.
+
 ## 0.1.11
 
 - A Gemini or Codex run is listed once, and only in the session that started it.

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-import { cellsWide, inLines, isTesting, filled, pieces } from './console'
-import { cloudsIn, costIn, isShown, joinRun, kindOf, placeOf, psMatch, tasksAfter, tidy } from './extras'
+import { cellsWide, inLines, isTesting, filled, pieces, isQuiet, stepMarks } from './console'
+import { cloudsIn, costIn, endedIn, isShown, joinRun, kindOf, placeOf, psMatch, tasksAfter, tidy } from './extras'
 import { factsIn, factsInLogs, restAfter, saidIn, shareOfAll, workOfBranch } from './cloud'
 import { picturesNamed } from './pictures'
 import { roadmapIn } from './roadmap'
@@ -113,11 +113,33 @@ test('a call says which folder it goes to', () => {
   expect(place({ command: 'ls' })).toBe(undefined)
 })
 
-test('a command is known by its longest piece, and a path holds no way out', () => {
+test('a command is known by all its words as `ps` shows them, and a path holds no way out', () => {
   expect(psMatch('\ncargo test --release')).toBe('cargo test --release')
-  expect(psMatch('python run.py "first long argument"')).toBe('first long argument')
+  expect(psMatch('python run.py "first long argument"')).toBe('python run.py first long argument')
+  expect(psMatch("a 'b'\n\tc")).toBe('a b c')
   expect(psMatch('""')).toBe('')
   expect(tidy('/work/../other/./x')).toBe('/other/x')
+})
+
+test('a command that is over leaves, though another runs in its folder or it was started again', () => {
+  const FOLDER = 'cd "/work/my long project folder" && '
+  const wait = `${FOLDER}bash wait.sh`
+  const pin = `${FOLDER}bash pin.sh >> 'a b.log'`
+  const shell = (command: string) => `zsh -c true && eval '${command.replaceAll("'", `'"'"'`).replace(/\n/g, ' ').replace(/\t/g, '?')}' < /dev/null && pwd`
+  const row = (id: string, command: string, since: number) => ({ id, owner: 'main', label: id, match: psMatch(command), since })
+  const gone = (rows: ReturnType<typeof row>[], ...ps: string[]) => [...endedIn(rows, ps.join('\n'))].sort()
+  const waits = [row('w1', wait, 1), row('w2', wait, 2), row('w3', wait, 3)]
+  // Another command in the same folder keeps none of them.
+  expect(gone([...waits, row('p', pin, 0)], shell(pin))).toEqual(['w1', 'w2', 'w3'])
+  // Started again: only the newest is at work, whatever the order of the list. The script's own process is not a second one.
+  expect(gone([waits[2]!, waits[0]!, waits[1]!], shell(wait), 'bash wait.sh')).toEqual(['w1', 'w2'])
+  // Two at once are two.
+  expect(gone(waits, shell(wait), shell(wait))).toEqual(['w1'])
+  // Quotes, lines and tabs do not hide one that runs; nor does its length.
+  for (const c of [pin, "echo 'it' && \n\tsleep 5", `${FOLDER}run ${'word '.repeat(900)}`]) expect(gone([row('x', c, 1)], shell(c))).toEqual([])
+  // Without the shell around it the command itself counts.
+  expect(gone([row('x', 'sleep 10', 1)], 'sleep 10')).toEqual([])
+  expect(gone([row('x', 'sleep 10', 1)], shell('sleep 1000'))).toEqual(['x'])
 })
 
 const COST = '/tmp/usage-line.txt'
@@ -245,4 +267,19 @@ test('lines are measured in cells', () => {
   for (const l of inLines('\u6f22'.repeat(15), 15, 3)) expect(cellsWide(l)).toBeLessThanOrEqual(15)
   expect(inLines('\u6f22'.repeat(15), 15, 3).join('')).toBe('\u6f22'.repeat(15))
   expect(inLines('\u{1f600}'.repeat(20), 9, 2).join('')).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/)
+})
+
+test('the steps of the phase under way are told by their marks', () => {
+  const way = (state: string, ...done: boolean[]) => roadmapIn(JSON.stringify({ phases: [{ name: 'A', state: 'done', steps: [{ name: 'x', done: true }] }, { name: 'B', state, steps: done.map(d => ({ name: 's', done: d })) }] }))
+  // Those behind first, then the one in hand, then those ahead, in whatever order they were done.
+  expect(stepMarks(way('running', true, false, true, false))).toEqual(['ok', 'ok', 'now', 'tr'])
+  expect(stepMarks(way('running', true, true))).toEqual(['ok', 'ok'])
+  expect(stepMarks(way('running'))).toEqual([])
+  expect(stepMarks(way('open', false))).toEqual([])
+  expect(stepMarks(null)).toEqual([])
+})
+
+test('a command that only waits or watches has no row of its own', () => {
+  for (const x of ['Wait for new replies from the cloud sessions', "Watch the batch's health in the background"]) expect(isQuiet(x)).toBe(true)
+  for (const x of ['Run the long tests', 'Build and wait for the server', 'Watchdog tests', 'Waiter']) expect(isQuiet(x)).toBe(false)
 })

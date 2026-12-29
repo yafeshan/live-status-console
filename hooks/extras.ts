@@ -13,7 +13,8 @@ import type { ExtCall } from './external'
 import { changelogNameScore, doneEvidence, parsePlan, planNameScore } from './plan'
 
 const loops = atom({ plugin: 'live-status-console', key: 'loops' } as const, {} as Record<string, Loop>)
-const backgrounds = atom({ plugin: 'live-status-console', key: 'backgrounds' } as const, [] as Background[])
+// Under `backgrounds`, until 0.1.11, stood commands known by a piece of their words only; those are let go.
+const backgrounds = atom({ plugin: 'live-status-console', key: 'commands' } as const, [] as Background[])
 const others = atom({ plugin: 'live-status-console', key: 'others' } as const, [] as ExtRun[])
 const project = atom({ plugin: 'live-status-console', key: 'project' } as const, null as ProjectPlan | null)
 // Looked for a plan, and there is none.
@@ -183,11 +184,24 @@ export const isShown = (ps: string, match: string): boolean => {
     if (!(isWord(match[0]) && isWord(ps[i - 1])) && !(isWord(match.at(-1)) && isWord(ps[i + match.length]))) return true
   return false
 }
-// What `ps` shows of a command: Claude Code runs it inside eval '...', so what stands between two quotes is unchanged.
-// The longest such piece tells it best from others.
-export const psMatch = (command: string): string => {
-  const pieces = command.split(/['"\n]/).map(x => x.trim()).filter(Boolean)
-  return pieces.reduce((best, x) => (x.length > best.length ? x : best), '').slice(0, 200)
+// Quotes are written differently inside eval '...', and `ps` shows line ends, tabs and foreign letters in its own way.
+const plainWords = (text: string): string => text.replace(/[^\x21-\x7e]|['"?]/g, ' ').replace(/ +/g, ' ').trim()
+const LONGEST_MATCH = 2000
+/** All the words of a command, to be found in what `ps` shows: a piece of it, such as its folder, may stand in others too. */
+export const psMatch = (command: string): string => plainWords(command).slice(0, LONGEST_MATCH)
+
+/** The commands that are over. The same one started again looks the same in `ps`: as many of the newest are at work as it shows. */
+export const endedIn = (commands: Background[], ps: string): Set<string> => {
+  const lines = ps.split('\n').map(l => ({ words: plainWords(l), isShell: l.includes("eval '") }))
+  const over = new Set<string>()
+  for (const match of new Set(commands.map(b => b.match))) {
+    const hits = lines.filter(l => (match.length >= LONGEST_MATCH ? l.words.includes(match) : isShown(l.words, match)))
+    // Claude Code's shell and the command in it are one.
+    const shells = hits.filter(l => l.isShell).length
+    const same = commands.filter(b => b.match === match).sort((x, y) => y.since - x.since)
+    for (const b of same.slice(shells || hits.length)) over.add(b.id)
+  }
+  return over
 }
 
 const folderName = (p: string): string => p.replace(/\/+$/, '').split('/').pop() || p
@@ -293,7 +307,7 @@ async function watchProcesses($: EngineInterface, at: number): Promise<void> {
   const running = (await read($, others)).filter(r => r.endedAt === undefined && !inHand.has(r.id))
   const ps = (await $.process.run(['ps', '-eo', 'args=', '-ww'], { timeoutMs: 5000 })).stdout
   if (!ps) return
-  const gone = new Set(commands.filter(b => !(b.match.length >= 200 ? ps.includes(b.match) : isShown(ps, b.match))).map(b => b.id))
+  const gone = endedIn(commands, ps)
   if (gone.size) await update($, backgrounds, list => list.map(b => (gone.has(b.id) ? { ...b, endedAt: at } : b)))
   if (isWatched(at)) for (const b of commands) if (gone.has(b.id)) await learnLength($, kindOf(b.match), at - b.since)
   const lines = ps.split('\n')

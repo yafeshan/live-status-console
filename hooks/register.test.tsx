@@ -456,6 +456,8 @@ test('the road map shows what is left of the whole project, and follows its file
     for (const x of ['Fahrplan', 'Ein kleines Spiel', 'wartet auf dich', 'Reiten', '3–6 Std.', 'Klang: abnehmen']) expect(tree).toContain(x)
   }
 
+  // The lead shows them as blocks: one in hand, one ahead.
+  expect((await shown($, 'terminal')).match(/■/g)?.length).toBe(2)
   // One of four is done, and none of the two steps of the one under way.
   expect(await shown($, 'desktop')).toContain('25 %')
   expect(await shown($, 'desktop')).not.toContain('Laufen')

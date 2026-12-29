@@ -199,7 +199,7 @@ declare module 'claude-code' {
       // The cards from top to bottom, and the one in the person's hand.
       order: CardId[]
       loops: Record<string, Loop>
-      backgrounds: Background[]
+      commands: Background[]
       others: ExtRun[]
       project: ProjectPlan | null
       planless: boolean

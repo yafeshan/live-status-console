@@ -4,7 +4,7 @@ import { cloudsIn, costIn, endedIn, isShown, joinRun, kindOf, placeOf, psMatch, 
 import { factsIn, factsInLogs, restAfter, saidIn, shareOfAll, workOfBranch } from './cloud'
 import { picturesNamed } from './pictures'
 import { roadmapIn } from './roadmap'
-import { FIGURE_COLUMNS, FIGURE_ROWS, cellsOf, figureCells, guestPixels, pixelsOf } from './figure'
+import { FIGURE_COLUMNS, FIGURE_ROWS, cellsOf, figureCells, guestPixels, modelLetter, pixelsOf } from './figure'
 import type { Mood, Role } from '../types'
 
 const ROLES: Role[] = ['chef', 'suche', 'code', 'test', 'plan', 'design', 'grafik', 'ton', 'text', 'daten', 'spiel', 'technik', 'allround']
@@ -282,4 +282,17 @@ test('the steps of the phase under way are told by their marks', () => {
 test('a command that only waits or watches has no row of its own', () => {
   for (const x of ['Wait for new replies from the cloud sessions', "Watch the batch's health in the background"]) expect(isQuiet(x)).toBe(true)
   for (const x of ['Run the long tests', 'Build and wait for the server', 'Watchdog tests', 'Waiter']) expect(isQuiet(x)).toBe(false)
+})
+
+test('a figure bears the letter of its model, in a corner no figure uses', () => {
+  const letters = { 'claude-opus-5-6': 'o', 'claude-sonnet-5-6': 's', 'claude-haiku-5-5': 'h', 'claude-fable-5-2': 'f', 'Gemini neon medium': 'n', 'Codex astra 6.3 medium': 'a', 'Codex sol 6.3 medium': 's', 'Gemini/agy sonnet 5.5 medium': 's', 'Codex (default)': '', '': '' }
+  for (const [model, letter] of Object.entries(letters)) expect(modelLetter(model)).toBe(letter)
+  const corner = (cells: string): number[] => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)].slice((FIGURE_ROWS - 1) * FIGURE_COLUMNS * 3).slice(0, 3)
+  expect(corner(figureCells('code', 'arbeitet', 0, 'claude-opus-5-6'))[0]).toBe('o'.charCodeAt(0))
+  for (const role of ROLES)
+    for (const mood of MOODS)
+      for (const take of [0, 1, 4]) {
+        const [, front, back] = corner(figureCells(role, mood, take))
+        expect(front).toBe(back)
+      }
 })

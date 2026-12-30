@@ -1,6 +1,6 @@
 {
   "name": "live-status-console",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Claude Live Status for the terminal: usage limits, agents at work with drawn figures, steps, background commands, cloud sessions, Gemini and Codex runs, what the limits cost, and the project's road map. A fork of Claude Live Status by Cyberbot.",
   "author": {
     "name": "yafeshan"

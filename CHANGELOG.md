@@ -1,5 +1,9 @@
 # Live Status Console
 
+## 0.1.13
+
+- Each figure has a small letter for its model: o Opus, s Sonnet, h Haiku, f Fable; n Neon, a Astra, s Sol.
+
 ## 0.1.12
 
 - A background command leaves the list when it is over, also where another runs in the same folder or it was started again.

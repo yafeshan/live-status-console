@@ -134,8 +134,14 @@ export const guestPixels = (guest: Guest, take: number): number[][] => {
 const QUARTERS = [0x20, 0x2598, 0x259d, 0x2580, 0x2596, 0x258c, 0x259e, 0x259b, 0x2597, 0x259a, 0x2590, 0x259c, 0x2584, 0x2599, 0x259f, 0x2588]
 const apart = (a: number, b: number): number => [16, 8, 0].reduce((sum, shift) => sum + (((a >> shift) & 255) - ((b >> shift) & 255)) ** 2, 0)
 
-/** A grid of pixels as a `Raster` wants it. A cell has two colors: of more, the two that come nearest to all four pixels. */
-export const cellsOf = (grid: number[][]): string => {
+/** The letter for a model, by its id or by the name of another maker's run: `o` for Opus, `a` for `Codex astra 6.3`. */
+export const modelLetter = (model: string): string => (/fable|mythos|opus|sonnet|haiku/i.exec(model)?.[0] ?? /^\S+ ([a-z])/i.exec(model)?.[1] ?? '').charAt(0).toLowerCase()
+
+/**
+ * A grid of pixels as a `Raster` wants it. A cell has two colors: of more, the two that come nearest to all four pixels.
+ * The letter stands in the lower left corner, where every figure leaves room.
+ */
+export const cellsOf = (grid: number[][], letter = ''): string => {
   const words = new Uint32Array(FIGURE_COLUMNS * FIGURE_ROWS * 3)
   for (let row = 0; row < FIGURE_ROWS; row++)
     for (let x = 0; x < FIGURE_COLUMNS; x++) {
@@ -150,6 +156,7 @@ export const cellsOf = (grid: number[][]): string => {
       const shape = four.reduce((sum, p, i) => sum + (apart(p, front) <= apart(p, back) ? 1 << i : 0), 0)
       words.set([QUARTERS[shape]!, front, back], (row * FIGURE_COLUMNS + x) * 3)
     }
+  if (letter) words.set([letter.charCodeAt(0), INKS.W!, grid[HEIGHT - 1]![0]!], (FIGURE_ROWS - 1) * FIGURE_COLUMNS * 3)
   return (new Uint8Array(words.buffer) as Uint8Array & { toBase64(): string }).toBase64()
 }
-export const figureCells = (role: Role, mood: Mood, take: number): string => cellsOf(pixelsOf(role, mood, take))
+export const figureCells = (role: Role, mood: Mood, take: number, model = ''): string => cellsOf(pixelsOf(role, mood, take), modelLetter(model))

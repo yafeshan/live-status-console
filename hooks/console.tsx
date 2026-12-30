@@ -11,7 +11,7 @@ import { LIMIT_COLOR, modelName, time, until } from './draw'
 import type { Forecast, LimitRow } from './draw'
 import { kindOf, kindOfCloud, watched } from './extras'
 import { picturesNow, viewPicture } from './pictures'
-import { FIGURE_COLUMNS, FIGURE_ROWS, GUEST_COLOR, cellsOf, figureCells, guestPixels } from './figure'
+import { FIGURE_COLUMNS, FIGURE_ROWS, GUEST_COLOR, cellsOf, figureCells, guestPixels, modelLetter } from './figure'
 import { percentText, tr } from './lang'
 import { matchSteps, stepStatus } from './plan'
 import { hoursLeft, hoursText, nodesOf, percentOf, widenWay } from './roadmap'
@@ -332,7 +332,7 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
     return (
       <Box key={`row-${d.id}`} flexDirection="column">
         <Box flexDirection="row" gap={1}>
-          {figure(d.id, figureCells(d.role, d.mood, take), rows)}
+          {figure(d.id, figureCells(d.role, d.mood, take, loop?.model), rows)}
           <Box flexDirection="column" width={width} flexShrink={1}>
             <Box flexDirection="row" justifyContent="space-between" gap={1}>
               <Button key={`look-${d.id}`} plain onPress={() => s.look(d.id)}>
@@ -436,7 +436,7 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
         const color = GUEST_COLOR[r.kind]
         return { key: r.id, row: (
           <Box key={`other-${r.id}`} flexDirection="row" gap={1}>
-            {figure(r.id, cellsOf(guestPixels(r.kind, take)), 4)}
+            {figure(r.id, cellsOf(guestPixels(r.kind, take), modelLetter(r.what)), 4)}
             <Box flexDirection="column" width={wordsWidth} flexShrink={1}>
               {line('name', <Text bold color={color}>{r.what}</Text>, <Text dimColor>{lasted(at - r.since)}</Text>)}
               <Text wrap="truncate-end">{r.task}{byWhom(r.owner)}</Text>
@@ -468,7 +468,7 @@ export async function consoleView($: EngineInterface, ui: Elements['terminal'], 
       const rows = 2 + (work !== '' ? 1 : 0) + (mood !== 'schläft' ? 1 : 0)
       return { key: c.id, row: (
         <Box key={`cloud-${c.id}`} flexDirection="row" gap={1}>
-          {figure(c.id, figureCells(role, mood, take), rows)}
+          {figure(c.id, figureCells(role, mood, take, f?.model), rows)}
           <Box flexDirection="column" width={width} flexShrink={1}>
             {line('name', <Text><Text bold color={color}>{c.name}</Text>{engine !== '' && c.name.length + engine.length + 12 <= width ? <Text dimColor>{`  ${engine}`}</Text> : ''}</Text>, <Text dimColor>{isRunning(c.state) && f ? lasted(elapsed) : ''}</Text>)}
             {work !== '' && <Text wrap="truncate-end">{work}</Text>}

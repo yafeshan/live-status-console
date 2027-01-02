@@ -133,7 +133,7 @@ Nothing has to be set up. Once a minute the card looks up your cloud sessions an
 - how long it has run and about how long it still needs, from how long your earlier cloud sessions took from their start to their last answer. Sessions numbered in one row (`bakery-11`, `bakery-12`) count as one kind;
 - its model and effort, where there is room.
 
-**Each cloud session shows only in the session it works for**: the one that started it, or, where one session opens cloud sessions for others that ask it by message, the one that asked. If that session is closed, or none is known, the cloud session shows in all of them.
+**Each cloud session shows only in the session it works for**: the one that started it, or, where one session opens cloud sessions for others that ask it by message, the one that asked; a session that writes to it, because it goes on with the work, shows it too. If those sessions are closed, or none is known, the cloud session shows in all of them.
 
 All this comes from Claude Code's own logs on this computer, of the last 14 days. A cloud session you started in the browser or on your phone is not in them, so it shows by its name only. An [Opener](#two-sessions-to-leave-open) knows more: ask it to list your cloud sessions and get the details of each.
 

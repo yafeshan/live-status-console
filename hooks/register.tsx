@@ -475,7 +475,7 @@ export const register: Register = (on, options) => {
     try {
       const ran = await pass(e)
       result = (ran as { result?: Record<string, unknown> }).result
-      if (!ran.isError) void noteClouds($, String(e.tool), result).catch(() => undefined)
+      if (!ran.isError) void noteClouds($, String(e.tool), result, input).catch(() => undefined)
       state = ran.deny !== undefined ? 'abgelehnt' : ran.isError ? 'fehler' : 'ok'
       if (state === 'ok' && e.agentId !== undefined && String(e.tool) === HANDS_IN && typeof input.message === 'string') handedIn.set(e.agentId, input.message)
       return ran

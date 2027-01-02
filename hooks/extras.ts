@@ -330,7 +330,14 @@ export const cloudsIn = (listing: string): { id: string; name: string; state: st
 let isListing = false
 
 /** Any session that lists, opens or looks up cloud sessions tells the panels of all sessions on this computer who they are. */
-export async function noteClouds($: EngineInterface, tool: string, result: unknown): Promise<void> {
+export async function noteClouds($: EngineInterface, tool: string, result: unknown, input: Record<string, unknown> = {}): Promise<void> {
+  // One written to that is not shown here yet: this session goes on with another's work, so the logs are read again.
+  if (tool === 'SendMessage') {
+    const to = String(input.to ?? '').replace(/ \[\w+\]$/, '')
+    const name = [...logged.values()].find(f => f.id === to)?.name ?? to
+    if (logged.has(name) && !(await read($, clouds)).some(c => c.name === name)) looked.clear()
+    return
+  }
   if (!/^mcp__claude-code-remote__(list_sessions|get_session|create_session)$/.test(tool)) return
   for (const facts of factsIn(textIn(result))) {
     const old = (await $.store.get(CLOUD + facts.name)) as CloudFacts | undefined
@@ -619,17 +626,20 @@ export const costIn = (line: string): Omit<Cost, 'at'> | null => {
   return five || week ? { ...(five && { fiveHour: Number(five) }), ...(week && { week: Number(week) }) } : null
 }
 
+/** What the meter is told: percentage and reset of the 5-hour limit and of the week, `-` for one the plan does not have. */
+export const meterArgs = (limits: { kind: string; percentUsed: number; resetsAt?: string }[]): string[] =>
+  ['five_hour', 'seven_day'].flatMap(kind => {
+    const l = limits.find(x => x.kind === kind)
+    const resets = l?.resetsAt ? Date.parse(l.resetsAt) : NaN
+    return l && Number.isFinite(resets) ? [String(Math.floor(l.percentUsed)), String(Math.round(resets / 1000))] : ['-', '-']
+  })
+
 /** Hands the official percentages to the meter, which reckons a row whenever a step is passed. */
 export async function feedMeter($: EngineInterface, limits: { kind: string; percentUsed: number; resetsAt?: string }[]): Promise<void> {
   if (!isMetering) return
-  const of = (kind: string): string[] => {
-    const l = limits.find(x => x.kind === kind)
-    const resets = l?.resetsAt ? Date.parse(l.resetsAt) : NaN
-    return l && Number.isFinite(resets) ? [String(Math.floor(l.percentUsed)), String(Math.round(resets / 1000))] : []
-  }
-  const numbers = [...of('five_hour'), ...of('seven_day')]
+  const numbers = meterArgs(limits)
   const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
-  if (numbers.length !== 4 || !root) return
+  if (numbers.every(n => n === '-') || !root) return
   const ran = await $.process.run(['python3', `${root}/meter/usage_meter.py`, 'feed', ...numbers], { timeoutMs: 120_000 })
   if (ran.exitCode !== 0) $.ui.log(`Meter: ${ran.stderr.slice(-300)}`, { to: 'debug' })
 }

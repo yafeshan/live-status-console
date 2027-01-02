@@ -102,8 +102,14 @@ def tick(now, at):
         late = at - state.get("last_probe", at) > 180
         state["last_probe"] = at
         added = False
+        # A plan without one of the limits: its old figure is no longer shown, its rows are kept.
+        absent = [key for key, (window, *_) in TABLES.items() if not now.get(window)]
+        changed = absent != state.get("absent", [])
+        state["absent"] = absent
         for key, (window, step, _, _) in TABLES.items():
-            mark, cur = state.get(key), now[window]
+            mark, cur = state.get(key), now.get(window)
+            if not cur:
+                continue
             same = mark and abs(mark["resets"] - cur["resets"]) < 600
             if mark and (cur["resets"] < mark["resets"] - 600 or (same and cur["pct"] < mark["pct"])):
                 continue  # an older reading, from a session that has not asked for a while
@@ -118,11 +124,14 @@ def tick(now, at):
             publish(state)
             if not os.path.exists(PENDING):
                 save(PENDING, {"time": at})
+        elif changed:
+            show(state)
         save(STATE, state)
 
 def feed(five, five_resets, week, week_resets):
-    tick({"five_hour": {"pct": int(five), "resets": int(five_resets)},
-          "seven_day": {"pct": int(week), "resets": int(week_resets)}}, time.time())
+    """The panel's reading; `-` for a limit the plan does not have."""
+    read = {"five_hour": (five, five_resets), "seven_day": (week, week_resets)}
+    tick({k: {"pct": int(pct), "resets": int(resets)} for k, (pct, resets) in read.items() if pct != "-"}, time.time())
 
 def ticks():
     end = time.time() + MAX_WAIT_S
@@ -204,11 +213,15 @@ def publish(state, complete=True):
         if rs:
             write_table(key, rs)
             state.setdefault("latest", {})[key] = round(rs[-1]["per"], 2)
-    page.write(rows)
-    latest = state.get("latest", {})
+    show(state)
+
+def show(state):
+    """The page and the line, without a limit that is not reported."""
+    latest, absent = state.get("latest", {}), state.get("absent", [])
+    page.write(state.get("rows", {}), absent)
     with open(HERE + "/line.txt", "w") as f:
         f.write(" | ".join(f"{name} ${latest[k]:.2f}" if k in latest else f"{name} waiting"
-                           for k, name in (("h5", "10% 5h"), ("week", "1% week"))) + "\n")
+                           for k, name in (("h5", "10% 5h"), ("week", "1% week")) if k not in absent) + "\n")
 
 def record(expected, partial=False):
     p, state = load(PENDING, None), load(STATE, {})

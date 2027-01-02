@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { cellsWide, inLines, isTesting, filled, pieces, isQuiet, stepMarks } from './console'
-import { cloudsIn, costIn, endedIn, isShown, joinRun, kindOf, placeOf, psMatch, tasksAfter, tidy } from './extras'
+import { cloudsIn, costIn, endedIn, isShown, joinRun, kindOf, meterArgs, placeOf, psMatch, tasksAfter, tidy } from './extras'
 import { factsIn, factsInLogs, restAfter, saidIn, shareOfAll, workOfBranch } from './cloud'
 import { picturesNamed } from './pictures'
 import { roadmapIn } from './roadmap'
@@ -53,6 +53,9 @@ test('the usage line gives both costs, or the one it has', () => {
   expect(costIn('nothing yet')).toBe(null)
   expect(costIn('11% week $25.00')).toBe(null)
   expect(costIn('110% 5h $40.00')).toBe(null)
+  const week = { kind: 'seven_day', percentUsed: 2.7, resetsAt: '2027-01-09T07:00:00Z' }
+  expect(meterArgs([week])).toEqual(['-', '-', '2', '1799478000'])
+  expect(meterArgs([week, { ...week, kind: 'five_hour', percentUsed: 12 }])).toEqual(['12', '1799478000', '2', '1799478000'])
 })
 
 test("the terminal's task tools make the steps", () => {

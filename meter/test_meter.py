@@ -49,4 +49,18 @@ um.record(2, partial=True)
 assert um.load(um.PENDING, None) == {"time": now - 5}
 um.record(2, partial=True)
 assert um.load(um.PENDING, None) is None
+
+# A plan without the 5-hour limit: the week goes on, the old 5-hour figure is not shown, and comes back with the limit.
+later = int(now) + 9000
+um.save(um.STATE, {"rows": {"h5": [dict(row, time=now - 5, pc=1, cloud=0, per=1, note="")]}, "latest": {"h5": 32.09, "week": 20.0},
+                   "h5": {"time": now, "pct": 10, "resets": later}, "week": {"time": now, "pct": 1, "resets": later}})
+shown = lambda name: open(um.HERE + "/" + name).read()
+um.feed("-", "-", "1", later)
+assert shown("line.txt") == "1% week $20.00\n" and "5-hour" not in shown("tables.html")
+um.feed("-", "-", "2", later)
+state = um.load(um.STATE, {})
+assert [(r["from"], r["to"]) for r in state["rows"]["week"]] == [(1, 2)] and len(state["rows"]["h5"]) == 1
+assert "5h" not in shown("line.txt") and "1% week $" in shown("line.txt")
+um.feed("10", later, "2", later)
+assert shown("line.txt").startswith("10% 5h $") and "5-hour" in shown("tables.html")
 print("ok")

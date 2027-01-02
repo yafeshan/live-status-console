@@ -8,10 +8,12 @@ th{background:#eee}tr:nth-child(even) td{background:#f7f7f7}td.per{font-weight:7
 @media(prefers-color-scheme:dark){body{background:#161616;color:#eee}th{background:#2a2a2a}
 th,td{border-color:#444}tr:nth-child(even) td{background:#1f1f1f}}"""
 
-def write(rows):
+def write(rows, absent=()):
     out = [f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
            f'<meta http-equiv="refresh" content="60"><title>Usage meter</title><style>{STYLE}</style>']
     for key, title, step in PARTS:
+        if key in absent:
+            continue
         out.append(f"<h2>{title}</h2>")
         if not rows.get(key):
             out.append("<p>No row yet.</p>")
@@ -29,4 +31,5 @@ def write(rows):
 
 if __name__ == "__main__":
     with open(HERE + "/state.json") as f:
-        write(json.load(f).get("rows", {}))
+        state = json.load(f)
+    write(state.get("rows", {}), state.get("absent", []))

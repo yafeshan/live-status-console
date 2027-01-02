@@ -1,5 +1,10 @@
 # Live Status Console
 
+## 0.1.14
+
+- A cloud session shows also in a session that took it over and writes to it, and where the word that it was opened came in the middle of a turn.
+- The meter works on a plan without the 5-hour limit: the weekly figure goes on, and an old 5-hour figure is not shown.
+
 ## 0.1.13
 
 - Each figure has a small letter for its model: o Opus, s Sonnet, h Haiku, f Fable; n Neon, a Astra, s Sol.
